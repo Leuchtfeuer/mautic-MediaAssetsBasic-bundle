@@ -252,7 +252,7 @@ final class MediaIndexTest extends TestCase
             $summary = $this->index()->run(false, false);
 
             $this->assertSame(0, $summary->filesSoftDeleted);
-            $this->assertNull($existing->getMissingSince());
+            $this->assertNotInstanceOf(\DateTimeImmutable::class, $existing->getMissingSince());
         } finally {
             if (is_link($linkPath)) {
                 unlink($linkPath);
