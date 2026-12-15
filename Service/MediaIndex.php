@@ -169,10 +169,27 @@ final class MediaIndex implements MediaIndexer
         return $summary->withElapsedSeconds(microtime(true) - $started);
     }
 
-    private function walkDirectory(string $absolute, string $relative, bool $reindexAll, MediaIndexRunSummary $summary): MediaIndexRunSummary
-    {
-        if (is_link($absolute)) {
+    /**
+     * @param array<string, true> $ancestorDirectoryRealPaths realpath() of dirs above $absolute (cycle guard)
+     */
+    private function walkDirectory(
+        string $absolute,
+        string $relative,
+        bool $reindexAll,
+        MediaIndexRunSummary $summary,
+        array $ancestorDirectoryRealPaths = [],
+    ): MediaIndexRunSummary {
+        if (!is_dir($absolute)) {
             return $summary;
+        }
+
+        $realPath = realpath($absolute);
+        if (false !== $realPath && isset($ancestorDirectoryRealPaths[$realPath])) {
+            return $summary;
+        }
+
+        if (false !== $realPath) {
+            $ancestorDirectoryRealPaths[$realPath] = true;
         }
 
         $this->seenFolderPaths[$relative] = true;
@@ -191,14 +208,16 @@ final class MediaIndex implements MediaIndexer
             }
 
             $childAbsolute = $absolute.'/'.$entry;
-            if (is_link($childAbsolute)) {
-                continue;
-            }
-
             $childRelative = '' === $relative ? $entry : $relative.'/'.$entry;
 
             if (is_dir($childAbsolute)) {
-                $summary = $this->walkDirectory($childAbsolute, $childRelative, $reindexAll, $summary);
+                $summary = $this->walkDirectory(
+                    $childAbsolute,
+                    $childRelative,
+                    $reindexAll,
+                    $summary,
+                    $ancestorDirectoryRealPaths,
+                );
                 continue;
             }
 

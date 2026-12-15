@@ -87,6 +87,46 @@ final class IndexMediaCommandFunctionalTest extends MauticMysqlTestCase
         );
     }
 
+    public function testIndexFollowsSymlinkedFolderAndKeepsIndexedUploads(): void
+    {
+        if (!function_exists('symlink')) {
+            $this->markTestSkipped('symlink is not available');
+        }
+
+        $shared = sys_get_temp_dir().'/lf-media-shared-'.bin2hex(random_bytes(4));
+        $this->assertTrue(mkdir($shared, 0775, true));
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', true);
+        $this->assertIsString($png);
+        $fileName = 'predeploy-'.bin2hex(random_bytes(2)).'.png';
+        file_put_contents($shared.'/'.$fileName, $png);
+
+        $linkName     = 'Persist'.bin2hex(random_bytes(3));
+        $linkPath     = $this->mediaRoot().'/'.$linkName;
+        $relativePath = $linkName.'/'.$fileName;
+        $this->assertTrue(symlink($shared, $linkPath));
+        $this->createdFolders[] = $linkName;
+        $this->createdFiles[]   = $relativePath;
+
+        $this->runIndexCommand();
+
+        $fromDisk = $this->em->getRepository(MediaAssetFile::class)->findOneBy(['relativePath' => $relativePath]);
+        $this->assertInstanceOf(MediaAssetFile::class, $fromDisk);
+        $this->assertNotInstanceOf(\DateTimeImmutable::class, $fromDisk->getMissingSince());
+
+        $this->runIndexCommand();
+        $this->em->clear();
+
+        $afterSecondRun = $this->em->getRepository(MediaAssetFile::class)->findOneBy(['relativePath' => $relativePath]);
+        $this->assertInstanceOf(MediaAssetFile::class, $afterSecondRun);
+        $this->assertNotInstanceOf(\DateTimeImmutable::class, $afterSecondRun->getMissingSince());
+
+        if (is_link($linkPath)) {
+            unlink($linkPath);
+        }
+        unlink($shared.'/'.$fileName);
+        @rmdir($shared);
+    }
+
     public function testMarksMissingFilesAndClearsTheMarkWhenRestored(): void
     {
         $name = $this->writePng('gone-'.bin2hex(random_bytes(2)).'.png');
