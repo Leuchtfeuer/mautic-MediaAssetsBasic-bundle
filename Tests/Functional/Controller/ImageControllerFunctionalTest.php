@@ -36,14 +36,15 @@ final class ImageControllerFunctionalTest extends MauticMysqlTestCase
     /** @var list<callable(\Throwable):void> */
     private array $exceptionHandlersAtTestStart = [];
 
-    #[Before]
+    #[Before(100)]
     protected function rememberGlobalErrorAndExceptionHandlers(): void
     {
+        // Same moment as PHPUnit’s handler snapshot: after runBare starts, before setUp().
         $this->errorHandlersAtTestStart     = $this->captureErrorHandlers();
         $this->exceptionHandlersAtTestStart = $this->captureExceptionHandlers();
     }
 
-    #[After]
+    #[After(-100)]
     protected function restoreGlobalErrorAndExceptionHandlers(): void
     {
         $this->resetErrorHandlersTo($this->errorHandlersAtTestStart);
