@@ -1,3 +1,8 @@
+# Paths in ignoreErrors are relative to this file's directory (the plugin root).
+# CI (mautic-ci-runner) copies this neon to the Mautic project root and runs
+# `composer phpstan -- plugins/LeuchtfeuerMediaAssetsBasicBundle`, so analysed
+# file paths are prefixed with plugins/LeuchtfeuerMediaAssetsBasicBundle/.
+# Duplicate each path rule below for both layouts (see LeuchtfeuerAiCkeditorBundle).
 parameters:
     level: max
     tmpDir: .phpstan-cache
@@ -12,44 +17,100 @@ parameters:
     excludePaths:
         - vendor/* (?)
         - node_modules/* (?)
-        # Acceptance tests use the shared Codeception actor, which is not in this plugin.
         - Tests/Acceptance/*
         - Tests/Acceptance/Support/*
-        # CI (mautic-ci-runner): copies this neon to the Mautic root, then analyses plugins/<Bundle>.
-        - plugins/*/Tests/Acceptance/*
-        - plugins/*/Tests/Acceptance/Support/*
+        - plugins/LeuchtfeuerMediaAssetsBasicBundle/vendor/* (?)
+        - plugins/LeuchtfeuerMediaAssetsBasicBundle/node_modules/* (?)
+        - plugins/LeuchtfeuerMediaAssetsBasicBundle/Tests/Acceptance/*
+        - plugins/LeuchtfeuerMediaAssetsBasicBundle/Tests/Acceptance/Support/*
 
     dynamicConstantNames:
         - MAUTIC_ENV
         - MAUTIC_TABLE_PREFIX
         - MAUTIC_VERSION
 
-    # Pre-existing baseline (MTC-12140 patterns / IntegrationsBundle conventions).
     ignoreErrors:
         -
             identifier: symplify.explicitInterfaceSuffixName
             path: Contract/HostResolver.php
         -
             identifier: symplify.explicitInterfaceSuffixName
+            path: plugins/LeuchtfeuerMediaAssetsBasicBundle/Contract/HostResolver.php
+        -
+            identifier: symplify.explicitInterfaceSuffixName
             path: Contract/MediaIndexer.php
+        -
+            identifier: symplify.explicitInterfaceSuffixName
+            path: plugins/LeuchtfeuerMediaAssetsBasicBundle/Contract/MediaIndexer.php
         -
             identifier: symplify.classNameRespectsParentSuffix
             path: EventListener/AssetsSubscriber.php
         -
+            identifier: symplify.classNameRespectsParentSuffix
+            path: plugins/LeuchtfeuerMediaAssetsBasicBundle/EventListener/AssetsSubscriber.php
+        -
+            identifier: symplify.forbiddenExtendOfNonAbstractClass
+            path: Controller/FolderController.php
+        -
+            identifier: symplify.forbiddenExtendOfNonAbstractClass
+            path: plugins/LeuchtfeuerMediaAssetsBasicBundle/Controller/FolderController.php
+        -
+            identifier: symplify.forbiddenExtendOfNonAbstractClass
+            path: Controller/ImageController.php
+        -
+            identifier: symplify.forbiddenExtendOfNonAbstractClass
+            path: plugins/LeuchtfeuerMediaAssetsBasicBundle/Controller/ImageController.php
+        -
             identifier: symplify.forbiddenExtendOfNonAbstractClass
             path: Integration/Support/ConfigSupport.php
+        -
+            identifier: symplify.forbiddenExtendOfNonAbstractClass
+            path: plugins/LeuchtfeuerMediaAssetsBasicBundle/Integration/Support/ConfigSupport.php
+        -
+            identifier: symplify.forbiddenExtendOfNonAbstractClass
+            path: Repository/MediaAssetFileRepository.php
+        -
+            identifier: symplify.forbiddenExtendOfNonAbstractClass
+            path: plugins/LeuchtfeuerMediaAssetsBasicBundle/Repository/MediaAssetFileRepository.php
+        -
+            identifier: symplify.forbiddenExtendOfNonAbstractClass
+            path: Repository/MediaAssetFolderRepository.php
+        -
+            identifier: symplify.forbiddenExtendOfNonAbstractClass
+            path: plugins/LeuchtfeuerMediaAssetsBasicBundle/Repository/MediaAssetFolderRepository.php
         -
             identifier: doctrine.requireQueryBuilderOnRepository
             path: Repository/MediaAssetFileRepository.php
         -
+            identifier: doctrine.requireQueryBuilderOnRepository
+            path: plugins/LeuchtfeuerMediaAssetsBasicBundle/Repository/MediaAssetFileRepository.php
+        -
             identifier: symplify.noNullableServiceInConstructor
             path: Service/UrlImageImporter.php
+        -
+            identifier: symplify.noNullableServiceInConstructor
+            path: plugins/LeuchtfeuerMediaAssetsBasicBundle/Service/UrlImageImporter.php
         -
             identifier: doctrine.noGetRepositoryOutsideService
             path: Tests/Functional/Command/IndexMediaCommandFunctionalTest.php
         -
             identifier: doctrine.noGetRepositoryOutsideService
+            path: plugins/LeuchtfeuerMediaAssetsBasicBundle/Tests/Functional/Command/IndexMediaCommandFunctionalTest.php
+        -
+            identifier: doctrine.noGetRepositoryOutsideService
             path: Tests/Functional/Controller/ImageControllerFunctionalTest.php
+        -
+            identifier: doctrine.noGetRepositoryOutsideService
+            path: plugins/LeuchtfeuerMediaAssetsBasicBundle/Tests/Functional/Controller/ImageControllerFunctionalTest.php
+        -
+            identifier: symplify.forbiddenExtendOfNonAbstractClass
+            path: Tests/Unit/EventListener/AssetsSubscriberTest.php
+        -
+            identifier: symplify.forbiddenExtendOfNonAbstractClass
+            path: plugins/LeuchtfeuerMediaAssetsBasicBundle/Tests/Unit/EventListener/AssetsSubscriberTest.php
         -
             identifier: symplify.noConstructorOverride
             path: Tests/Unit/EventListener/AssetsSubscriberTest.php
+        -
+            identifier: symplify.noConstructorOverride
+            path: plugins/LeuchtfeuerMediaAssetsBasicBundle/Tests/Unit/EventListener/AssetsSubscriberTest.php

@@ -89,13 +89,18 @@ final class PublicHostGuardTest extends TestCase
             /**
              * @param array<string, list<string>> $addresses
              */
-            public function __construct(private array $addresses)
-            {
+            public function __construct(
+                private array $addresses,
+            ) {
             }
 
             public function resolve(string $host): array
             {
-                return $this->addresses[$host] ?? [];
+                if (!isset($this->addresses[$host])) {
+                    return [];
+                }
+
+                return $this->addresses[$host];
             }
         });
     }

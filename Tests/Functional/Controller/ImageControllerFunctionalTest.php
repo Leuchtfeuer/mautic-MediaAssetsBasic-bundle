@@ -11,6 +11,8 @@ use Mautic\PluginBundle\Entity\Plugin;
 use MauticPlugin\LeuchtfeuerMediaAssetsBasicBundle\Enum\RenditionPreset;
 use MauticPlugin\LeuchtfeuerMediaAssetsBasicBundle\Integration\LeuchtfeuerMediaAssetsBasicIntegration;
 use MauticPlugin\LeuchtfeuerMediaAssetsBasicBundle\Service\RenditionPaths;
+use PHPUnit\Framework\Attributes\After;
+use PHPUnit\Framework\Attributes\Before;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
@@ -28,16 +30,25 @@ final class ImageControllerFunctionalTest extends MauticMysqlTestCase
     /** @var list<string> */
     private array $createdFolders = [];
 
-    private int $errorHandlerCountBeforeSetup = 0;
+    /** @var list<callable(int, string, string, int):bool> */
+    private array $errorHandlersAtTestStart = [];
 
-    private int $exceptionHandlerCountBeforeSetup = 0;
+    /** @var list<callable(\Throwable):void> */
+    private array $exceptionHandlersAtTestStart = [];
 
-    protected function setUp(): void
+    #[Before(100)]
+    protected function rememberGlobalErrorAndExceptionHandlers(): void
     {
-        $this->errorHandlerCountBeforeSetup     = $this->countErrorHandlers();
-        $this->exceptionHandlerCountBeforeSetup = $this->countExceptionHandlers();
+        // Same moment as PHPUnit’s handler snapshot: after runBare starts, before setUp().
+        $this->errorHandlersAtTestStart     = $this->captureErrorHandlers();
+        $this->exceptionHandlersAtTestStart = $this->captureExceptionHandlers();
+    }
 
-        parent::setUp();
+    #[After(-100)]
+    protected function restoreGlobalErrorAndExceptionHandlers(): void
+    {
+        $this->resetErrorHandlersTo($this->errorHandlersAtTestStart);
+        $this->resetExceptionHandlersTo($this->exceptionHandlersAtTestStart);
     }
 
     protected function beforeTearDown(): void
@@ -76,16 +87,6 @@ final class ImageControllerFunctionalTest extends MauticMysqlTestCase
             if (is_dir($path)) {
                 rmdir($path);
             }
-        }
-
-        while ($this->countErrorHandlers() > $this->errorHandlerCountBeforeSetup) {
-            restore_error_handler();
-        }
-
-        // AbstractMauticTestCase::tearDown() restores one exception handler after this method.
-        $exceptionHandlerTarget = $this->exceptionHandlerCountBeforeSetup + 1;
-        while ($this->countExceptionHandlers() > $exceptionHandlerTarget) {
-            restore_exception_handler();
         }
     }
 
@@ -1103,7 +1104,10 @@ final class ImageControllerFunctionalTest extends MauticMysqlTestCase
         return '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="8"><rect width="12" height="8" fill="#000"/></svg>';
     }
 
-    private function countErrorHandlers(): int
+    /**
+     * @return list<callable(int, string, string, int):bool>
+     */
+    private function captureErrorHandlers(): array
     {
         $handlers = [];
 
@@ -1123,10 +1127,28 @@ final class ImageControllerFunctionalTest extends MauticMysqlTestCase
             set_error_handler($handler);
         }
 
-        return count($handlers);
+        return $handlers;
     }
 
-    private function countExceptionHandlers(): int
+    /**
+     * @param list<callable(int, string, string, int):bool> $target
+     */
+    private function resetErrorHandlersTo(array $target): void
+    {
+        $active = $this->captureErrorHandlers();
+        foreach ($active as $handler) {
+            restore_error_handler();
+        }
+
+        foreach ($target as $handler) {
+            set_error_handler($handler);
+        }
+    }
+
+    /**
+     * @return list<callable(\Throwable):void>
+     */
+    private function captureExceptionHandlers(): array
     {
         $handlers = [];
 
@@ -1146,6 +1168,21 @@ final class ImageControllerFunctionalTest extends MauticMysqlTestCase
             set_exception_handler($handler);
         }
 
-        return count($handlers);
+        return $handlers;
+    }
+
+    /**
+     * @param list<callable(\Throwable):void> $target
+     */
+    private function resetExceptionHandlersTo(array $target): void
+    {
+        $active = $this->captureExceptionHandlers();
+        foreach ($active as $handler) {
+            restore_exception_handler();
+        }
+
+        foreach ($target as $handler) {
+            set_exception_handler($handler);
+        }
     }
 }

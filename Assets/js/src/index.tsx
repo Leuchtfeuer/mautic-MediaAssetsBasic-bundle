@@ -8,6 +8,19 @@ interface GrapesAssetProps {
   close?: () => void;
 }
 
+interface GrapesComponent {
+  get?: (key: string) => unknown;
+}
+
+interface GrapesPanelButton {
+  get?: (key: string) => unknown;
+  set?: (attributes: { active?: number }) => void;
+}
+
+interface GrapesPanels {
+  getButton?: (panelId: string, buttonId: string) => GrapesPanelButton | null | undefined;
+}
+
 interface GrapesEditor {
   AssetManager?: {
     getConfig?: () => { custom?: boolean; openAssetsOnDrop?: boolean | number };
@@ -15,15 +28,64 @@ interface GrapesEditor {
     close?: () => void;
   };
   getConfig?: () => { assetManager?: { custom?: boolean; openAssetsOnDrop?: boolean | number } };
-  getSelected?: () => { addAttributes?: (attributes: { src: string }) => void } | undefined;
+  getSelected?: () => GrapesComponent | undefined;
   Modal?: { close?: () => void };
-  on: (event: string, handler: (props: GrapesAssetProps) => void) => void;
+  Panels?: GrapesPanels;
+  runCommand?: (command: string) => void;
+  on: (event: string, handler: (...args: unknown[]) => void) => void;
   __lfMediaAssetsAttached?: boolean;
+  __lfMediaAssetsTraitPanelAttached?: boolean;
+}
+
+const IMAGE_COMPONENT_TYPES = new Set(['image', 'mj-image']);
+
+function isImageComponent(component: unknown): component is GrapesComponent {
+  if (!component || 'object' !== typeof component) {
+    return false;
+  }
+  const get = (component as GrapesComponent).get;
+  if ('function' !== typeof get) {
+    return false;
+  }
+  const type = get('type');
+  return 'string' === typeof type && IMAGE_COMPONENT_TYPES.has(type);
+}
+
+/** Match landing-page builder: show trait fields in the Style Manager Settings block. */
+function openTraitsPanel(editor: GrapesEditor): void {
+  const panels = editor.Panels;
+  // Email MJML keeps Blocks active on load; Style Manager command alone does not switch views.
+  panels?.getButton?.('views', 'open-blocks')?.set?.({ active: 0 });
+  if (editor.runCommand) {
+    editor.runCommand('open-sm');
+  }
+  panels?.getButton?.('views', 'open-sm')?.set?.({ active: 1 });
+
+  const settingsTitle = document.querySelector('.gjs-sm-sector .icon-settings.fa-cog');
+  const traitsProps = settingsTitle?.closest('.gjs-sm-sector')?.querySelector<HTMLElement>('.gjs-sm-properties');
+  if (traitsProps) {
+    traitsProps.style.display = 'block';
+  }
+}
+
+function attachImageTraitPanelBehavior(editor: GrapesEditor): void {
+  if (editor.__lfMediaAssetsTraitPanelAttached) {
+    return;
+  }
+  editor.__lfMediaAssetsTraitPanelAttached = true;
+
+  editor.on('component:selected', (component: unknown) => {
+    if (!isImageComponent(component)) {
+      return;
+    }
+    openTraitsPanel(editor);
+  });
 }
 
 declare global {
   interface Window {
     LeuchtfeuerMediaAssetsBasic?: PickerConfig;
+    __lfMediaAssetsEditor?: GrapesEditor;
     mauticAjaxCsrf?: string;
     mQuery?: (target: Document | string) => {
       on: (event: string, selector: string, handler: (event: unknown, editor: GrapesEditor) => void) => void;
@@ -153,6 +215,7 @@ function attach(editor: GrapesEditor): void {
     return;
   }
   editor.__lfMediaAssetsAttached = true;
+  window.__lfMediaAssetsEditor = editor;
 
   const assetConfig = editor.AssetManager?.getConfig?.();
   if (assetConfig) {
@@ -163,8 +226,11 @@ function attach(editor: GrapesEditor): void {
     rootConfig.custom = true;
   }
 
-  editor.on('asset:custom', (props) => {
-    if (!props.open) {
+  attachImageTraitPanelBehavior(editor);
+
+  editor.on('asset:custom', (props: unknown) => {
+    const propsOpen = props as GrapesAssetProps;
+    if (!propsOpen.open) {
       // Canvas file-drop / openAssetsOnDrop often emits a close while our picker should stay up.
       if (!userClosing && null !== root && document.getElementById('lf-media-assets-basic')) {
         return;
@@ -181,13 +247,17 @@ function attach(editor: GrapesEditor): void {
     mount(config, {
       select: (src) => {
         userClosing = true;
-        props.select?.({ src, type: 'image' });
-        props.close?.();
+        propsOpen.select?.({ src, type: 'image' });
+        propsOpen.close?.();
         unmount(editor);
+        const selected = editor.getSelected?.();
+        if (isImageComponent(selected)) {
+          openTraitsPanel(editor);
+        }
       },
       close: () => {
         userClosing = true;
-        props.close?.();
+        propsOpen.close?.();
         unmount(editor);
         editor.AssetManager?.close?.();
         editor.Modal?.close?.();

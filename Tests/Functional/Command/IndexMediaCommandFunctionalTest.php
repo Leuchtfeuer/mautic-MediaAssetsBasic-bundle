@@ -24,18 +24,6 @@ final class IndexMediaCommandFunctionalTest extends MauticMysqlTestCase
     /** @var list<string> */
     private array $createdFolders = [];
 
-    private int $errorHandlerCountBeforeSetup = 0;
-
-    private int $exceptionHandlerCountBeforeSetup = 0;
-
-    protected function setUp(): void
-    {
-        $this->errorHandlerCountBeforeSetup     = $this->countErrorHandlers();
-        $this->exceptionHandlerCountBeforeSetup = $this->countExceptionHandlers();
-
-        parent::setUp();
-    }
-
     protected function beforeTearDown(): void
     {
         $directory = $this->mediaRoot();
@@ -57,15 +45,6 @@ final class IndexMediaCommandFunctionalTest extends MauticMysqlTestCase
             if (is_dir($path)) {
                 @rmdir($path);
             }
-        }
-
-        while ($this->countErrorHandlers() > $this->errorHandlerCountBeforeSetup) {
-            restore_error_handler();
-        }
-
-        $exceptionHandlerTarget = $this->exceptionHandlerCountBeforeSetup + 1;
-        while ($this->countExceptionHandlers() > $exceptionHandlerTarget) {
-            restore_exception_handler();
         }
     }
 
@@ -413,51 +392,5 @@ final class IndexMediaCommandFunctionalTest extends MauticMysqlTestCase
             }
         }
         @rmdir($directory);
-    }
-
-    private function countErrorHandlers(): int
-    {
-        $handlers = [];
-
-        while (true) {
-            $previous = set_error_handler(static fn (): false => false);
-            restore_error_handler();
-
-            if (null === $previous) {
-                break;
-            }
-
-            $handlers[] = $previous;
-            restore_error_handler();
-        }
-
-        foreach (array_reverse($handlers) as $handler) {
-            set_error_handler($handler);
-        }
-
-        return count($handlers);
-    }
-
-    private function countExceptionHandlers(): int
-    {
-        $handlers = [];
-
-        while (true) {
-            $previous = set_exception_handler(static fn (): null => null);
-            restore_exception_handler();
-
-            if (null === $previous) {
-                break;
-            }
-
-            $handlers[] = $previous;
-            restore_exception_handler();
-        }
-
-        foreach (array_reverse($handlers) as $handler) {
-            set_exception_handler($handler);
-        }
-
-        return count($handlers);
     }
 }
