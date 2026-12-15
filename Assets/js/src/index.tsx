@@ -43,7 +43,11 @@ function isImageComponent(component: unknown): component is GrapesComponent {
   if (!component || 'object' !== typeof component) {
     return false;
   }
-  const type = component.get?.('type');
+  const get = (component as GrapesComponent).get;
+  if ('function' !== typeof get) {
+    return false;
+  }
+  const type = get('type');
   return 'string' === typeof type && IMAGE_COMPONENT_TYPES.has(type);
 }
 
