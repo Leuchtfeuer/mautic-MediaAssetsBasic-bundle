@@ -129,7 +129,7 @@ Recommended invocation: `nice -n 10 ionice -c2 -n7 php bin/console leuchtfeuer:m
 
 **Default (without `--all`):**
 
-1. Walk the media root (include **empty** folders; **do not** follow symlinks).
+1. Walk the media root (include **empty** folders; **follow directory symlinks** whose resolved path stays inside the media root, including when the root itself is a symlink to shared persistent storage; **file** symlinks and directory links that resolve outside the root are skipped; symlink cycles are skipped).
 2. **On disk, not in DB** → index (inspect including dimensions).
 3. **In DB, missing on disk** → soft delete (`missing_since`).
 4. **Both exist** but **mtime/bytes** differ (or stored dimensions missing) → re-index that file only.
@@ -206,6 +206,8 @@ bin/console mautic:plugins:reload
 ### Media index command
 
 `leuchtfeuer:media:index-media` walks `media/images` on disk and reconciles the database index. Day-to-day uploads and folder operations update the index in the same request; this command is mainly for initial migration, manual disk changes, and repair.
+
+When `media/images` is replaced by a symlink to a shared persistence volume, the walker follows that root so existing files on disk are indexed and MAM uploads are not soft-deleted on the next run. Subfolder symlinks are followed only when `MediaPath` can resolve them (same rules as the picker). File aliases (`logo.png` → another file) are not indexed.
 
 | Command | What it does |
 |--------|----------------|

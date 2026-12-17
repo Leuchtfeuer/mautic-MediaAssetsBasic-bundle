@@ -87,6 +87,40 @@ final class IndexMediaCommandFunctionalTest extends MauticMysqlTestCase
         );
     }
 
+    public function testIndexFollowsSymlinkedFolderAndKeepsIndexedUploads(): void
+    {
+        if (!function_exists('symlink')) {
+            $this->markTestSkipped('symlink is not available');
+        }
+
+        $storeName = 'SharedVol'.bin2hex(random_bytes(3));
+        $linkName  = 'Persist'.bin2hex(random_bytes(3));
+        $this->mkdirRelative($storeName);
+        $fileName     = $this->writePng('predeploy-'.bin2hex(random_bytes(2)).'.png', $storeName);
+        $linkPath     = $this->mediaRoot().'/'.$linkName;
+        $relativePath = $linkName.'/'.$fileName;
+        $this->assertTrue(symlink($this->mediaRoot().'/'.$storeName, $linkPath));
+        $this->createdFolders[] = $linkName;
+        $this->createdFiles[]   = $relativePath;
+
+        $this->runIndexCommand();
+
+        $fromDisk = $this->em->getRepository(MediaAssetFile::class)->findOneBy(['relativePath' => $relativePath]);
+        $this->assertInstanceOf(MediaAssetFile::class, $fromDisk);
+        $this->assertNotInstanceOf(\DateTimeImmutable::class, $fromDisk->getMissingSince());
+
+        $this->runIndexCommand();
+        $this->em->clear();
+
+        $afterSecondRun = $this->em->getRepository(MediaAssetFile::class)->findOneBy(['relativePath' => $relativePath]);
+        $this->assertInstanceOf(MediaAssetFile::class, $afterSecondRun);
+        $this->assertNotInstanceOf(\DateTimeImmutable::class, $afterSecondRun->getMissingSince());
+
+        if (is_link($linkPath)) {
+            unlink($linkPath);
+        }
+    }
+
     public function testMarksMissingFilesAndClearsTheMarkWhenRestored(): void
     {
         $name = $this->writePng('gone-'.bin2hex(random_bytes(2)).'.png');
