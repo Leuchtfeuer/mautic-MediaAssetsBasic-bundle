@@ -199,6 +199,29 @@ final class MediaIndexTest extends TestCase
         $this->assertArrayHasKey('EmptyBrand', $this->folderStore);
     }
 
+    public function testSkipsFileSymlinksWhenIndexing(): void
+    {
+        if (!function_exists('symlink')) {
+            $this->markTestSkipped('symlink is not available');
+        }
+
+        (new ImageStorage(new ImageInspector()))->store($this->directory, 'logo.png', $this->png());
+        $alias = $this->directory.'/alias.png';
+        $this->assertTrue(symlink($this->directory.'/logo.png', $alias));
+
+        try {
+            $summary = $this->index()->run(false, false);
+
+            $this->assertSame(1, $summary->filesIndexed);
+            $this->assertArrayHasKey('logo.png', $this->fileStore);
+            $this->assertArrayNotHasKey('alias.png', $this->fileStore);
+        } finally {
+            if (is_link($alias)) {
+                unlink($alias);
+            }
+        }
+    }
+
     public function testIndexesFilesInsideSymlinkedDirectory(): void
     {
         if (!function_exists('symlink')) {

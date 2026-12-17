@@ -210,6 +210,11 @@ final class MediaIndex implements MediaIndexer
             $childAbsolute = $absolute.'/'.$entry;
             $childRelative = '' === $relative ? $entry : $relative.'/'.$entry;
 
+            if (is_link($childAbsolute) && !is_dir($childAbsolute)) {
+                $summary = $summary->withSkipped();
+                continue;
+            }
+
             if (is_dir($childAbsolute)) {
                 $summary = $this->walkDirectory(
                     $childAbsolute,
