@@ -93,17 +93,13 @@ final class IndexMediaCommandFunctionalTest extends MauticMysqlTestCase
             $this->markTestSkipped('symlink is not available');
         }
 
-        $shared = sys_get_temp_dir().'/lf-media-shared-'.bin2hex(random_bytes(4));
-        $this->assertTrue(mkdir($shared, 0775, true));
-        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', true);
-        $this->assertIsString($png);
-        $fileName = 'predeploy-'.bin2hex(random_bytes(2)).'.png';
-        file_put_contents($shared.'/'.$fileName, $png);
-
-        $linkName     = 'Persist'.bin2hex(random_bytes(3));
+        $storeName = 'SharedVol'.bin2hex(random_bytes(3));
+        $linkName  = 'Persist'.bin2hex(random_bytes(3));
+        $this->mkdirRelative($storeName);
+        $fileName     = $this->writePng('predeploy-'.bin2hex(random_bytes(2)).'.png', $storeName);
         $linkPath     = $this->mediaRoot().'/'.$linkName;
         $relativePath = $linkName.'/'.$fileName;
-        $this->assertTrue(symlink($shared, $linkPath));
+        $this->assertTrue(symlink($this->mediaRoot().'/'.$storeName, $linkPath));
         $this->createdFolders[] = $linkName;
         $this->createdFiles[]   = $relativePath;
 
@@ -123,8 +119,6 @@ final class IndexMediaCommandFunctionalTest extends MauticMysqlTestCase
         if (is_link($linkPath)) {
             unlink($linkPath);
         }
-        unlink($shared.'/'.$fileName);
-        @rmdir($shared);
     }
 
     public function testMarksMissingFilesAndClearsTheMarkWhenRestored(): void

@@ -222,7 +222,7 @@ final class MediaIndexTest extends TestCase
         }
     }
 
-    public function testIndexesFilesInsideSymlinkedDirectory(): void
+    public function testIndexesFilesWhenMediaRootIsSymlinkedDirectory(): void
     {
         if (!function_exists('symlink')) {
             $this->markTestSkipped('symlink is not available');
@@ -231,19 +231,19 @@ final class MediaIndexTest extends TestCase
         $shared = sys_get_temp_dir().'/lf-media-persist-'.bin2hex(random_bytes(4));
         $this->assertTrue(mkdir($shared, 0775, true));
         (new ImageStorage(new ImageInspector()))->store($shared, 'shared.png', $this->png());
-        $linkPath = $this->directory.'/linked';
-        $this->assertTrue(symlink($shared, $linkPath));
+        $this->replaceEmptyMediaRootWithSymlink($shared);
 
         try {
             $summary = $this->index()->run(false, false);
 
             $this->assertSame(1, $summary->filesIndexed);
-            $this->assertSame(1, $summary->foldersIndexed);
-            $this->assertArrayHasKey('linked/shared.png', $this->fileStore);
+            $this->assertSame(0, $summary->foldersIndexed);
+            $this->assertArrayHasKey('shared.png', $this->fileStore);
         } finally {
-            if (is_link($linkPath)) {
-                unlink($linkPath);
+            if (is_link($this->directory)) {
+                unlink($this->directory);
             }
+            @mkdir($this->directory, 0775, true);
             unlink($shared.'/shared.png');
             @rmdir($shared);
         }
@@ -258,18 +258,17 @@ final class MediaIndexTest extends TestCase
         $shared = sys_get_temp_dir().'/lf-media-persist-'.bin2hex(random_bytes(4));
         $this->assertTrue(mkdir($shared, 0775, true));
         (new ImageStorage(new ImageInspector()))->store($shared, 'keep.png', $this->png());
-        $linkPath = $this->directory.'/images';
-        $this->assertTrue(symlink($shared, $linkPath));
+        $this->replaceEmptyMediaRootWithSymlink($shared);
 
         $existing = new MediaAssetFile();
-        $existing->setRelativePath('images/keep.png')
+        $existing->setRelativePath('keep.png')
             ->setFilename('keep.png')
             ->setMime('image/png')
             ->setWidth(1)
             ->setHeight(1)
             ->setBytes(10)
             ->setFileMtime(1);
-        $this->fileStore['images/keep.png'] = $existing;
+        $this->fileStore['keep.png'] = $existing;
 
         try {
             $summary = $this->index()->run(false, false);
@@ -277,11 +276,39 @@ final class MediaIndexTest extends TestCase
             $this->assertSame(0, $summary->filesSoftDeleted);
             $this->assertNotInstanceOf(\DateTimeImmutable::class, $existing->getMissingSince());
         } finally {
+            if (is_link($this->directory)) {
+                unlink($this->directory);
+            }
+            @mkdir($this->directory, 0775, true);
+            unlink($shared.'/keep.png');
+            @rmdir($shared);
+        }
+    }
+
+    public function testSkipsDirectorySymlinkPointingOutsideMediaRoot(): void
+    {
+        if (!function_exists('symlink')) {
+            $this->markTestSkipped('symlink is not available');
+        }
+
+        $external = sys_get_temp_dir().'/lf-media-outside-'.bin2hex(random_bytes(4));
+        $this->assertTrue(mkdir($external, 0775, true));
+        (new ImageStorage(new ImageInspector()))->store($external, 'outside.png', $this->png());
+        $linkPath = $this->directory.'/external';
+        $this->assertTrue(symlink($external, $linkPath));
+
+        try {
+            $summary = $this->index()->run(false, false);
+
+            $this->assertSame(0, $summary->filesIndexed);
+            $this->assertArrayNotHasKey('external/outside.png', $this->fileStore);
+            $this->assertGreaterThanOrEqual(1, $summary->skipped);
+        } finally {
             if (is_link($linkPath)) {
                 unlink($linkPath);
             }
-            unlink($shared.'/keep.png');
-            @rmdir($shared);
+            unlink($external.'/outside.png');
+            @rmdir($external);
         }
     }
 
@@ -503,6 +530,13 @@ final class MediaIndexTest extends TestCase
         $this->assertSame(1, $summary->filesIndexed);
         $this->assertArrayHasKey('visible.png', $this->fileStore);
         $this->assertArrayNotHasKey('_renditions/brand/hero_400.png', $this->fileStore);
+    }
+
+    private function replaceEmptyMediaRootWithSymlink(string $targetDirectory): void
+    {
+        $this->assertTrue(is_dir($this->directory) && !is_link($this->directory));
+        $this->assertTrue(rmdir($this->directory));
+        $this->assertTrue(symlink($targetDirectory, $this->directory));
     }
 
     private function index(): MediaIndex

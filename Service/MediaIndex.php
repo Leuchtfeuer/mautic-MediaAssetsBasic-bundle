@@ -216,6 +216,11 @@ final class MediaIndex implements MediaIndexer
             }
 
             if (is_dir($childAbsolute)) {
+                if (!$this->isResolvedPathUnderMediaRoot($childAbsolute)) {
+                    $summary = $summary->withSkipped();
+                    continue;
+                }
+
                 $summary = $this->walkDirectory(
                     $childAbsolute,
                     $childRelative,
@@ -236,6 +241,17 @@ final class MediaIndex implements MediaIndexer
         }
 
         return $summary;
+    }
+
+    private function isResolvedPathUnderMediaRoot(string $absolute): bool
+    {
+        $realRoot     = realpath($this->paths->root());
+        $realAbsolute = realpath($absolute);
+        if (false === $realRoot || false === $realAbsolute) {
+            return false;
+        }
+
+        return str_starts_with($realAbsolute, $realRoot);
     }
 
     private function indexDiskFile(string $absolute, string $relative, bool $reindexAll, MediaIndexRunSummary $summary): MediaIndexRunSummary
