@@ -47,7 +47,8 @@ function isImageComponent(component: unknown): component is GrapesComponent {
   if ('function' !== typeof get) {
     return false;
   }
-  const type = get('type');
+  // Backbone Model.get reads `this.attributes`; calling the extracted method loses the component.
+  const type = get.call(component, 'type');
   return 'string' === typeof type && IMAGE_COMPONENT_TYPES.has(type);
 }
 
